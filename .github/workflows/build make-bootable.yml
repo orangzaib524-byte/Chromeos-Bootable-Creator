@@ -28,7 +28,7 @@ jobs:
 
       - name: Inject ChromeOS Recovery into Runner Partition
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.0.img"
+          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.1.img"
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
           sudo mkdir -p /mnt/runner_data
           sudo mount -t ntfs-3g "${LOOP_DEV}p2" /mnt/runner_data || sudo mount "${LOOP_DEV}p2" /mnt/runner_data
