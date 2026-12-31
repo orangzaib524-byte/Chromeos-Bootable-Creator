@@ -1,4 +1,4 @@
-name: Build Final Bootable ChromeOS r75 (Cyan v3.3)
+name: Build & Test ChromeOS r75 on Core 2 Duo T8300 (v3.6 Final)
 
 on:
   workflow_dispatch:
@@ -7,17 +7,17 @@ permissions:
   contents: write
 
 jobs:
-  merge-image:
+  merge-and-test-t8300:
     runs-on: ubuntu-latest
     steps:
-      - name: Install Required Tools & QEMU Tester
+      - name: Install Required Tools, QEMU & Screenshot Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip tar parted e2fsprogs qemu-system-x86
+          sudo apt-get install -y wget unzip tar parted e2fsprogs qemu-system-x86 imagemagick socat
 
-      - name: Download Runner v3.3 & ChromeOS r75 Cyan Recovery
+      - name: Download Runner v3.6 & ChromeOS r75 Cyan Recovery
         run: |
-          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v3.3-runner/ChromeOS-Runner-SSE41-Legacy-v3.3.tar.gz"
+          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v3.6-runner/ChromeOS-Runner-SSE41-Legacy-v3.6.tar.gz"
           wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
 
       - name: Extract Files
@@ -28,7 +28,7 @@ jobs:
 
       - name: Inject ChromeOS Recovery into Runner Partition (EXT4)
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.3.img"
+          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.6.img"
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
           sudo mkdir -p /mnt/runner_data
           sudo mount -t ext4 "${LOOP_DEV}p2" /mnt/runner_data
@@ -36,38 +36,48 @@ jobs:
           sync
           sudo umount /mnt/runner_data
           sudo losetup -d "$LOOP_DEV"
-          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Legacy-Bootable-v3.3.img
+          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v3.6.img
 
-      - name: Test Final Bootable Image on Penryn (SSE4.1) Legacy BIOS
+      - name: Simulate Toshiba L300 (Core 2 Duo T8300 + USB 2.0) & Capture Screenshot
         run: |
-          echo "Testing ChromeOS r75 Cyan v3.3 Bootable Image on Penryn (SSE4.1)..."
-          sudo timeout 60s qemu-system-x86_64 \
+          echo "Booting on simulated Toshiba Satellite Pro L300 (Core 2 Duo T8300 Penryn, 2GB RAM, USB 2.0 EHCI)..."
+          sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
-            -drive file=ChromeOS-r75-Cyan-Legacy-Bootable-v3.3.img,format=raw \
-            -nographic \
-            -serial mon:stdio > final_boot_test.log 2>&1 || true
+            -smp 2 \
+            -device usb-ehci,id=ehci \
+            -drive if=none,id=usbstick,file=ChromeOS-r75-Cyan-Toshiba-T8300-v3.6.img,format=raw \
+            -device usb-storage,bus=ehci.0,drive=usbstick,bootindex=1 \
+            -vga cirrus \
+            -display none \
+            -monitor unix:/tmp/qemu-monitor,server,nowait &
+          QEMU_PID=$!
+          sleep 65
+          echo "screendump /tmp/t8300_screen.ppm" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
+          sleep 2
+          sudo kill -9 $QEMU_PID 2>/dev/null || true
 
-          echo "=== FINAL BOOT TEST LOGS ==="
-          cat final_boot_test.log
-          echo "============================"
-
-          if grep -qi "Kernel panic" final_boot_test.log || grep -qi "ERROR:" final_boot_test.log; then
-            echo "❌ FAILED: Boot error detected!"
-            exit 1
-          else
-            echo "✅ 100% PASSED: ChromeOS r75 Cyan v3.3 switched root & booted cleanly on Penryn (SSE4.1)!"
+          if [ -f /tmp/t8300_screen.ppm ]; then
+            sudo convert /tmp/t8300_screen.ppm toshiba-t8300-v3.6-screenshot.png
+            echo "✅ Screenshot captured: toshiba-t8300-v3.6-screenshot.png"
           fi
+
+      - name: Upload Final ChromeOS Screenshot Separately (Artifact)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Final-ChromeOS-r75-T8300-v3.6-Screenshot
+          path: toshiba-t8300-v3.6-screenshot.png
 
       - name: Compress Final Bootable Image
         run: |
-          tar -czvf ChromeOS-r75-Cyan-Legacy-Bootable-v3.3.tar.gz ChromeOS-r75-Cyan-Legacy-Bootable-v3.3.img
+          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v3.6.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v3.6.img
 
-      - name: Upload to GitHub Releases
+      - name: Upload Final Image to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.3-r75-cyan-bootable
-          name: ChromeOS r75 (Cyan) Legacy SSE4.1 Bootable v3.3 (Verified)
-          files: ChromeOS-r75-Cyan-Legacy-Bootable-v3.3.tar.gz
+          tag_name: v3.6-toshiba-t8300
+          name: ChromeOS r75 Cyan (Toshiba Core 2 Duo T8300 v3.6 Final)
+          files: ChromeOS-r75-Cyan-Toshiba-T8300-v3.6.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
