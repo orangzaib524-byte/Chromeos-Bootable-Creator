@@ -18,7 +18,7 @@ jobs:
       - name: Download Your Custom Runner v5.3 & ChromeOS r75 Cyan Recovery
         run: |
           wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v5.3-runner/ChromeOS-Runner-SSE41-Legacy-v5.3.tar.gz"
-          wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
+          wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_11021.81.0_peppy_recovery_stable-channel_mp-v3.bin.zip"
 
       - name: Extract Files & Calculate Exact ROOT-A Offset
         run: |
