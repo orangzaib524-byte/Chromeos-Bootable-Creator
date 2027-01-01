@@ -1,4 +1,4 @@
-name: Boot to ChromeOS Desktop & Capture Screenshot (v3.9)
+name: Boot to ChromeOS Desktop & Capture Screenshot (v4.0)
 
 on:
   workflow_dispatch:
@@ -15,9 +15,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y wget unzip tar parted e2fsprogs qemu-system-x86 imagemagick socat
 
-      - name: Download Runner v3.9 & ChromeOS r75 Cyan Recovery
+      - name: Download Runner v4.0 & ChromeOS r75 Cyan Recovery
         run: |
-          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v3.9-runner/ChromeOS-Runner-SSE41-Legacy-v3.9.tar.gz"
+          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v4.0-runner/ChromeOS-Runner-SSE41-Legacy-v4.0.tar.gz"
           wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
 
       - name: Extract Files
@@ -28,7 +28,7 @@ jobs:
 
       - name: Inject ChromeOS Recovery into Runner Partition (EXT4)
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v3.9.img"
+          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.0.img"
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
           sudo mkdir -p /mnt/runner_data
           sudo mount -t ext4 "${LOOP_DEV}p2" /mnt/runner_data
@@ -36,22 +36,22 @@ jobs:
           sync
           sudo umount /mnt/runner_data
           sudo losetup -d "$LOOP_DEV"
-          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v3.9.img
+          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v4.0.img
 
       - name: Boot ChromeOS to Desktop on Penryn (SSE4.1) & Capture Screenshot
         run: |
-          echo "Starting ChromeOS r75 Cyan v3.9 on Penryn (SSE4.1) 2GB RAM..."
+          echo "Starting ChromeOS r75 Cyan v4.0 on Penryn (SSE4.1) 2GB RAM..."
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -smp 2 \
-            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v3.9.img,format=raw \
+            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v4.0.img,format=raw \
             -vga std \
             -device usb-ehci,id=ehci \
             -device usb-tablet,bus=ehci.0 \
             -display none \
             -monitor unix:/tmp/qemu-monitor,server,nowait \
-            -serial file:v3.9_boot.log &
+            -serial file:v4.0_boot.log &
           QEMU_PID=$!
 
           echo "Waiting 180s (3 mins) for ChromeOS Desktop UI..."
@@ -61,39 +61,30 @@ jobs:
           sudo kill -9 $QEMU_PID 2>/dev/null || true
 
           if [ -f /tmp/screen_desktop.ppm ]; then
-            sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v3.9.png
-            echo "✅ Screenshot captured: chromeos-desktop-v3.9.png"
+            sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v4.0.png
+            echo "✅ Screenshot captured: chromeos-desktop-v4.0.png"
           fi
 
           echo "=== BOOT LOGS ==="
-          cat v3.9_boot.log || true
+          cat v4.0_boot.log || true
           echo "================="
-
-
-          echo "Waiting 180s (3 mins) for ChromeOS Desktop UI..."
-          sleep 180
-          echo "screendump /tmp/screen_desktop.ppm" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
-          sleep 2
-          sudo kill -9 $QEMU_PID 2>/dev/null || true
-
-          [ -f /tmp/screen_desktop.ppm ] && sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v3.8.png
 
       - name: Upload Desktop Screenshot Separately (Artifact)
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ChromeOS-r75-Desktop-v3.9-Screenshot
-          path: chromeos-desktop-v3.9.png
+          name: ChromeOS-r75-Desktop-v4.0-Screenshot
+          path: chromeos-desktop-v4.0.png
 
       - name: Compress Final Bootable Image
         run: |
-          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v3.9.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v3.9.img
+          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v4.0.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v4.0.img
 
       - name: Upload Final Image to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.9-toshiba-t8300
-          name: ChromeOS r75 Cyan (Toshiba T8300 v3.9 CRLF-Fixed Final)
-          files: ChromeOS-r75-Cyan-Toshiba-T8300-v3.9.tar.gz
+          tag_name: v4.0-toshiba-t8300
+          name: ChromeOS r75 Cyan (Toshiba T8300 v4.0 mkinitramfs Final)
+          files: ChromeOS-r75-Cyan-Toshiba-T8300-v4.0.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
