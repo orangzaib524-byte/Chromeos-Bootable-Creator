@@ -1,4 +1,4 @@
-name: Boot Custom Runner v4.1 to ChromeOS Desktop & Screenshot
+name: Boot Custom Runner v4.2 to ChromeOS Desktop & Screenshot
 
 on:
   workflow_dispatch:
@@ -15,11 +15,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y wget unzip tar parted e2fsprogs qemu-system-x86 imagemagick socat
 
-      - name: Download Your Custom Runner v4.1 & ChromeOS r75 Cyan Recovery
+      - name: Download Your Custom Runner v4.2 & ChromeOS r75 Cyan Recovery
         run: |
-          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v4.1-runner/ChromeOS-Runner-SSE41-Legacy-v4.1.tar.gz"
+          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v4.2-runner/ChromeOS-Runner-SSE41-Legacy-v4.2.tar.gz"
           wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
-
 
       - name: Extract Files
         run: |
@@ -29,7 +28,7 @@ jobs:
 
       - name: Inject ChromeOS Recovery into Your Runner Partition (EXT4)
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.1.img"
+          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v4.2.img"
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
           sudo mkdir -p /mnt/runner_data
           sudo mount -t ext4 "${LOOP_DEV}p2" /mnt/runner_data
@@ -37,16 +36,16 @@ jobs:
           sync
           sudo umount /mnt/runner_data
           sudo losetup -d "$LOOP_DEV"
-          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v4.1.img
+          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v4.2.img
 
-      - name: Boot Your Runner on Penryn (SSE4.1) & Capture Screenshot
+      - name: Boot Your Runner v4.2 on Penryn (SSE4.1) & Capture Screenshot
         run: |
-          echo "Starting Your Custom Runner v4.1 + ChromeOS r75 on Penryn (SSE4.1)..."
+          echo "Starting Your Custom Runner v4.2 + ChromeOS r75 on Penryn (SSE4.1)..."
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -smp 2 \
-            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v4.1.img,format=raw \
+            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v4.2.img,format=raw \
             -vga std \
             -device usb-ehci,id=ehci \
             -device usb-tablet,bus=ehci.0 \
@@ -60,24 +59,24 @@ jobs:
           sleep 5
           sudo kill -9 $QEMU_PID 2>/dev/null || true
 
-          [ -f /tmp/screen_desktop.ppm ] && sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v4.1.png
+          [ -f /tmp/screen_desktop.ppm ] && sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v4.2.png
 
       - name: Upload Desktop Screenshot Separately (Artifact)
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ChromeOS-r75-Desktop-v4.1-Screenshot
-          path: chromeos-desktop-v4.1.png
+          name: ChromeOS-r75-Desktop-v4.2-Screenshot
+          path: chromeos-desktop-v4.2.png
 
       - name: Compress Final Bootable Image
         run: |
-          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v4.1.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v4.1.img
+          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v4.2.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v4.2.img
 
       - name: Upload Final Image to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v4.1-toshiba-t8300
-          name: ChromeOS r75 Cyan (Your Custom Runner v4.1 Final)
-          files: ChromeOS-r75-Cyan-Toshiba-T8300-v4.1.tar.gz
+          tag_name: v4.2-toshiba-t8300
+          name: ChromeOS r75 Cyan (Your Custom Runner v4.2 Final)
+          files: ChromeOS-r75-Cyan-Toshiba-T8300-v4.2.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
