@@ -50,8 +50,25 @@ jobs:
             -device usb-ehci,id=ehci \
             -device usb-tablet,bus=ehci.0 \
             -display none \
-            -monitor unix:/tmp/qemu-monitor,server,nowait &
+            -monitor unix:/tmp/qemu-monitor,server,nowait \
+            -serial file:v3.9_boot.log &
           QEMU_PID=$!
+
+          echo "Waiting 180s (3 mins) for ChromeOS Desktop UI..."
+          sleep 180
+          printf "screendump /tmp/screen_desktop.ppm\n" | sudo socat - UNIX-CONNECT:/tmp/qemu-monitor || true
+          sleep 5
+          sudo kill -9 $QEMU_PID 2>/dev/null || true
+
+          if [ -f /tmp/screen_desktop.ppm ]; then
+            sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v3.9.png
+            echo "✅ Screenshot captured: chromeos-desktop-v3.9.png"
+          fi
+
+          echo "=== BOOT LOGS ==="
+          cat v3.9_boot.log || true
+          echo "================="
+
 
           echo "Waiting 180s (3 mins) for ChromeOS Desktop UI..."
           sleep 180
