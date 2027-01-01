@@ -1,4 +1,4 @@
-name: Boot Custom Runner v5.0 to ChromeOS Desktop & Screenshot
+name: Boot Custom Runner with Native ChromeOS Kernel (v5.2)
 
 on:
   workflow_dispatch:
@@ -7,50 +7,67 @@ permissions:
   contents: write
 
 jobs:
-  boot-desktop-screenshot:
-    runs-on: ubuntu-latest
+  boot-native-chromeos-kernel:
+    runs-on: ubuntu-22.04
     steps:
-      - name: Install Required Tools, QEMU & Screenshot Tools
+      - name: Install Required Tools, vboot-kernel-utils & QEMU
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip tar parted e2fsprogs cgpt qemu-system-x86 imagemagick socat
+          sudo apt-get install -y wget unzip tar parted e2fsprogs cgpt vboot-kernel-utils qemu-system-x86 imagemagick socat
 
-      - name: Download Your Custom Runner v5.0 & ChromeOS r75 Cyan Recovery
+      - name: Download Your Custom Runner & ChromeOS r75 Cyan Recovery
         run: |
           wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v5.0-runner/ChromeOS-Runner-SSE41-Legacy-v5.0.tar.gz"
           wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_12105.90.0_cyan_recovery_stable-channel_mp-v3.bin.zip"
 
-      - name: Extract Files & Calculate Exact ROOT-A Byte Offset
+      - name: Extract ChromeOS Native Kernel (bzImage) & ROOT-A Offset
         run: |
           tar -xzvf runner.tar.gz
           unzip recovery.zip
           mv *.bin chromeos.bin
-          START_SECTOR=$(cgpt show -i 3 -b chromeos.bin)
-          OFFSET=$((START_SECTOR * 512))
-          echo "$OFFSET" > roota_offset.txt
-          echo "Calculated Exact ROOT-A Byte Offset: $OFFSET"
 
-      - name: Inject ChromeOS Recovery & Offset into Runner Partition
+          # 1. ROOT-A (Partition 3) ka exact byte offset nikalein
+          START_SEC=$(cgpt show -i 3 -b chromeos.bin)
+          OFFSET=$((START_SEC * 512))
+          echo "$OFFSET" > roota_offset.txt
+
+          # 2. KERN-A (Partition 2) se Google ka asli ChromeOS bzImage kernel extract karein!
+          KERN_START=$(cgpt show -i 2 -b chromeos.bin)
+          KERN_SIZE=$(cgpt show -i 2 -s chromeos.bin)
+          dd if=chromeos.bin of=kern_a.blob bs=512 skip="$KERN_START" count="$KERN_SIZE"
+          vbutil_kernel --get-vmlinuz kern_a.blob --vmlinuz-out chromeos_native_vmlinuz
+          file chromeos_native_vmlinuz
+
+      - name: Inject Native ChromeOS Kernel & Recovery into Your Runner
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v5.0.img"
+          RUNNER_IMG=$(ls ChromeOS-Runner-SSE41-Legacy-*.img | head -n 1)
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
-          sudo mkdir -p /mnt/runner_data
+          sudo mkdir -p /mnt/runner_boot /mnt/runner_data
+
+          # Boot partition mein asli ChromeOS kernel dalein (SELinux + Upstart 100% compatible!)
+          sudo mount -t ext4 "${LOOP_DEV}p1" /mnt/runner_boot
+          sudo cp chromeos_native_vmlinuz /mnt/runner_boot/vmlinuz
+          sync
+          sudo umount /mnt/runner_boot
+
+          # Data partition mein chromeos.bin aur offset dalein
           sudo mount -t ext4 "${LOOP_DEV}p2" /mnt/runner_data
           sudo cp chromeos.bin /mnt/runner_data/chromeos.bin
           sudo cp roota_offset.txt /mnt/runner_data/roota_offset.txt
           sync
           sudo umount /mnt/runner_data
-          sudo losetup -d "$LOOP_DEV"
-          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v5.0.img
 
-      - name: Boot Your Runner v4.6 on Penryn (SSE4.1) & Capture Screenshot
+          sudo losetup -d "$LOOP_DEV"
+          mv "$RUNNER_IMG" ChromeOS-r75-Cyan-Toshiba-T8300-v5.2.img
+
+      - name: Boot Native ChromeOS Kernel on Penryn (SSE4.1) & Capture Screenshot
         run: |
-          echo "Starting Your Custom Runner v5.0 + ChromeOS r75 on Penryn (SSE4.1)..."
+          echo "Booting Native ChromeOS r75 Kernel + Your Runner on Penryn (SSE4.1)..."
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -smp 2 \
-            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v5.0.img,format=raw \
+            -drive file=ChromeOS-r75-Cyan-Toshiba-T8300-v5.2.img,format=raw \
             -vga std \
             -device usb-ehci,id=ehci \
             -device usb-tablet,bus=ehci.0 \
@@ -64,24 +81,24 @@ jobs:
           sleep 5
           sudo kill -9 $QEMU_PID 2>/dev/null || true
 
-          [ -f /tmp/screen_desktop.ppm ] && sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v5.0.png
+          [ -f /tmp/screen_desktop.ppm ] && sudo convert /tmp/screen_desktop.ppm chromeos-desktop-v5.2.png
 
       - name: Upload Desktop Screenshot Separately (Artifact)
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ChromeOS-r75-Desktop-v5.0-Screenshot
-          path: chromeos-desktop-v5.0.png
+          name: ChromeOS-r75-Desktop-v5.2-Screenshot
+          path: chromeos-desktop-v5.2.png
 
       - name: Compress Final Bootable Image
         run: |
-          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v5.0.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v5.0.img
+          tar -czvf ChromeOS-r75-Cyan-Toshiba-T8300-v5.2.tar.gz ChromeOS-r75-Cyan-Toshiba-T8300-v5.2.img
 
       - name: Upload Final Image to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.0-toshiba-t8300
-          name: ChromeOS r75 Cyan (Your Custom Runner v5.0 Offset-Fixed)
-          files: ChromeOS-r75-Cyan-Toshiba-T8300-v5.0.tar.gz
+          tag_name: v5.2-toshiba-t8300
+          name: ChromeOS r75 Cyan (Native Kernel + Your Runner v5.2)
+          files: ChromeOS-r75-Cyan-Toshiba-T8300-v5.2.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
