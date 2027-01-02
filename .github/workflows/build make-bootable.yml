@@ -69,15 +69,19 @@ jobs:
 
           [ -f /tmp/screen_1_logo.ppm ] && sudo convert /tmp/screen_1_logo.ppm 1-chrome-splash-logo.png
           [ -f /tmp/screen_2_full_desktop.ppm ] && sudo convert /tmp/screen_2_full_desktop.ppm 2-chromeos-full-desktop.png
+          sudo chmod 666 *.png 2>/dev/null || true
 
-          # STATE partition (p3) se debug_logs nikalein
+          # STATE partition (p3) se debug_logs nikalein aur permissions 777 karein
           LOOP_LOG=$(sudo losetup -fP --show ChromeOS-r68-Stout-Toshiba-T8300-v6.2.img)
           sudo mkdir -p /mnt/log_state
           sudo mount -t ext4 "${LOOP_LOG}p3" /mnt/log_state
           mkdir -p debug_logs
           sudo cp -a /mnt/log_state/debug_logs/* debug_logs/ 2>/dev/null || true
+          sudo chmod -R 777 debug_logs
+          sudo chown -R $USER:$USER debug_logs
           sudo umount /mnt/log_state
           sudo losetup -d "$LOOP_LOG"
+
 
       - name: Upload Screenshots & Debug Logs Separately (Artifact)
         uses: actions/upload-artifact@v4
