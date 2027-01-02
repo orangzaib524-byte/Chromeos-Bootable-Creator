@@ -1,4 +1,4 @@
-name: Boot Custom Runner v6.3 to ChromeOS Desktop & Release
+name: Boot Custom Runner v6.7 to ChromeOS Desktop & Release
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ permissions:
   contents: write
 
 jobs:
-  boot-full-desktop-v6-3:
+  boot-full-desktop-v6-7:
     runs-on: ubuntu-22.04
     steps:
       - name: Install Required Tools, QEMU & Screenshot Tools
@@ -15,9 +15,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y wget unzip tar parted e2fsprogs cgpt qemu-system-x86 imagemagick socat psmisc
 
-      - name: Download Your Custom Runner v6.3 & ChromeOS Stout r68 Recovery
+      - name: Download Your Custom Runner v6.7 & ChromeOS Stout r68 Recovery
         run: |
-          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v6.3-runner/ChromeOS-Runner-SSE41-Legacy-v6.3.tar.gz"
+          wget -O runner.tar.gz "https://github.com/orangzaib524-byte/chromeos-legacy-builder/releases/download/v6.7-runner/ChromeOS-Runner-SSE41-Legacy-v6.7.tar.gz"
           wget -O recovery.zip "https://dl.google.com/dl/edgedl/chromeos/recovery/chromeos_10718.88.2_stout_recovery_stable-channel_mp-v4.bin.zip"
 
       - name: Extract Files & Calculate Exact ROOT-A Offset
@@ -31,7 +31,7 @@ jobs:
 
       - name: Inject ChromeOS Recovery & Offset into Your Runner
         run: |
-          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v6.3.img"
+          RUNNER_IMG="ChromeOS-Runner-SSE41-Legacy-v6.7.img"
           LOOP_DEV=$(sudo losetup -fP --show "$RUNNER_IMG")
           sudo mkdir -p /mnt/runner_data
           sudo mount -t ext4 "${LOOP_DEV}p2" /mnt/runner_data
@@ -40,16 +40,16 @@ jobs:
           sync
           sudo umount /mnt/runner_data
           sudo losetup -d "$LOOP_DEV"
-          mv "$RUNNER_IMG" ChromeOS-r68-Stout-Toshiba-T8300-v6.3.img
+          mv "$RUNNER_IMG" ChromeOS-r68-Stout-Toshiba-T8300-v6.7.img
 
       - name: Boot to Full ChromeOS Desktop Screen & Capture Screenshots
         run: |
-          echo "Starting ChromeOS r68 Stout + Runner v6.3 on Penryn (SSE4.1) 2GB RAM..."
+          echo "Starting ChromeOS r68 Stout + Runner v6.7 on Penryn (SSE4.1) 2GB RAM..."
           sudo qemu-system-x86_64 \
             -m 2048 \
             -cpu Penryn \
             -smp 4 \
-            -drive file=ChromeOS-r68-Stout-Toshiba-T8300-v6.3.img,format=raw \
+            -drive file=ChromeOS-r68-Stout-Toshiba-T8300-v6.7.img,format=raw \
             -vga std \
             -device usb-ehci,id=ehci \
             -device usb-tablet,bus=ehci.0 \
@@ -74,7 +74,7 @@ jobs:
           sudo chmod 666 *.png 2>/dev/null || true
 
           # STATE partition (p3) se debug_logs nikalein aur permissions 777 karein
-          LOOP_LOG=$(sudo losetup -fP --show ChromeOS-r68-Stout-Toshiba-T8300-v6.3.img)
+          LOOP_LOG=$(sudo losetup -fP --show ChromeOS-r68-Stout-Toshiba-T8300-v6.7.img)
           sudo mkdir -p /mnt/log_state
           sudo mount -t ext4 "${LOOP_LOG}p3" /mnt/log_state
           mkdir -p debug_logs
@@ -88,7 +88,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ChromeOS-Full-Desktop-v6.3-Screenshots-And-Logs
+          name: ChromeOS-Full-Desktop-v6.7-Screenshots-And-Logs
           path: |
             1-chrome-splash-logo.png
             2-chromeos-full-desktop.png
@@ -96,13 +96,13 @@ jobs:
 
       - name: Compress Final Bootable Image
         run: |
-          tar -czvf ChromeOS-r68-Stout-Toshiba-T8300-v6.3.tar.gz ChromeOS-r68-Stout-Toshiba-T8300-v6.3.img
+          tar -czvf ChromeOS-r68-Stout-Toshiba-T8300-v6.7.tar.gz ChromeOS-r68-Stout-Toshiba-T8300-v6.7.img
 
       - name: Upload Final Image to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v6.3-toshiba-t8300
-          name: ChromeOS r68 Stout (Toshiba T8300 Full Desktop v6.3)
-          files: ChromeOS-r68-Stout-Toshiba-T8300-v6.3.tar.gz
+          tag_name: v6.7-toshiba-t8300
+          name: ChromeOS r68 Stout (Toshiba T8300 GBM-SoftGL v6.7)
+          files: ChromeOS-r68-Stout-Toshiba-T8300-v6.7.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
